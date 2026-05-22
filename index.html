@@ -1,0 +1,1894 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>90-Day Challenge Tracker</title>
+  <meta name="description" content="Track your 90-day fitness challenge — training, nutrition, and calories — synced across all your devices." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />
+
+  <!-- Firebase CDN (compat) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+
+  <style>
+    /* ═══════════════════════════════════════════
+       CSS CUSTOM PROPERTIES & THEME
+       ═══════════════════════════════════════════ */
+    :root {
+      --font: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      --transition-speed: 0.3s;
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --radius-xl: 20px;
+      --accent-h: 245;
+      --accent-s: 80%;
+      --accent-l: 60%;
+      --accent: hsl(var(--accent-h), var(--accent-s), var(--accent-l));
+      --accent-hover: hsl(var(--accent-h), var(--accent-s), 55%);
+      --accent-glow: hsla(var(--accent-h), var(--accent-s), var(--accent-l), 0.25);
+      --success: #22c55e;
+      --success-dim: rgba(34, 197, 94, 0.15);
+      --warning: #f59e0b;
+      --danger: #ef4444;
+    }
+
+    [data-theme="dark"] {
+      --bg-root: #06060c;
+      --bg-surface: #0e0e18;
+      --bg-card: #141422;
+      --bg-card-hover: #1a1a2e;
+      --bg-card-filled: #161628;
+      --bg-input: #0e0e1a;
+      --bg-overlay: rgba(6, 6, 12, 0.85);
+      --border-subtle: rgba(255, 255, 255, 0.06);
+      --border-card: rgba(255, 255, 255, 0.08);
+      --border-input: rgba(255, 255, 255, 0.1);
+      --border-accent: rgba(99, 102, 241, 0.3);
+      --text-primary: #eef0f6;
+      --text-secondary: #8b8fa7;
+      --text-tertiary: #52556a;
+      --text-accent: hsl(var(--accent-h), 90%, 75%);
+      --shadow-card: 0 2px 8px rgba(0,0,0,0.3);
+      --shadow-card-hover: 0 8px 30px rgba(0,0,0,0.4);
+      --shadow-glow: 0 0 20px var(--accent-glow);
+      --glass-bg: rgba(20, 20, 34, 0.7);
+      --glass-border: rgba(255, 255, 255, 0.08);
+      --scrollbar-track: #0e0e18;
+      --scrollbar-thumb: #2a2a40;
+    }
+
+    [data-theme="light"] {
+      --bg-root: #f4f5f9;
+      --bg-surface: #ffffff;
+      --bg-card: #ffffff;
+      --bg-card-hover: #f0f1f5;
+      --bg-card-filled: #f8f8ff;
+      --bg-input: #f4f5f9;
+      --bg-overlay: rgba(244, 245, 249, 0.9);
+      --border-subtle: rgba(0, 0, 0, 0.06);
+      --border-card: rgba(0, 0, 0, 0.08);
+      --border-input: rgba(0, 0, 0, 0.12);
+      --border-accent: rgba(99, 102, 241, 0.25);
+      --text-primary: #1a1a2e;
+      --text-secondary: #64678a;
+      --text-tertiary: #a0a3b8;
+      --text-accent: hsl(var(--accent-h), 80%, 50%);
+      --shadow-card: 0 1px 4px rgba(0,0,0,0.06);
+      --shadow-card-hover: 0 8px 24px rgba(0,0,0,0.1);
+      --shadow-glow: 0 0 16px hsla(var(--accent-h), 80%, 60%, 0.15);
+      --glass-bg: rgba(255, 255, 255, 0.8);
+      --glass-border: rgba(0, 0, 0, 0.06);
+      --scrollbar-track: #eee;
+      --scrollbar-thumb: #ccc;
+    }
+
+    /* ═══════════════════════════════════════════
+       RESET & BASE
+       ═══════════════════════════════════════════ */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html {
+      scroll-behavior: smooth;
+      -webkit-text-size-adjust: 100%;
+    }
+
+    body {
+      font-family: var(--font);
+      background: var(--bg-root);
+      color: var(--text-primary);
+      line-height: 1.6;
+      min-height: 100vh;
+      transition: background var(--transition-speed), color var(--transition-speed);
+      overflow-x: hidden;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: var(--scrollbar-track); }
+    ::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+
+    /* ═══════════════════════════════════════════
+       ANIMATED BACKGROUND
+       ═══════════════════════════════════════════ */
+    .bg-glow {
+      position: fixed;
+      top: -200px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 800px;
+      height: 600px;
+      background: radial-gradient(
+        ellipse at center,
+        hsla(var(--accent-h), 70%, 50%, 0.07) 0%,
+        transparent 70%
+      );
+      pointer-events: none;
+      z-index: 0;
+      animation: glowPulse 8s ease-in-out infinite alternate;
+    }
+
+    @keyframes glowPulse {
+      0% { opacity: 0.4; transform: translateX(-50%) scale(1); }
+      100% { opacity: 0.7; transform: translateX(-50%) scale(1.15); }
+    }
+
+    /* ═══════════════════════════════════════════
+       LAYOUT
+       ═══════════════════════════════════════════ */
+    .app-container {
+      position: relative;
+      z-index: 1;
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 24px 24px 60px;
+    }
+
+    @media (max-width: 768px) {
+      .app-container { padding: 16px 12px 40px; }
+    }
+
+    /* ═══════════════════════════════════════════
+       HEADER
+       ═══════════════════════════════════════════ */
+    .app-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 32px;
+      flex-wrap: wrap;
+    }
+
+    .app-logo {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .logo-icon {
+      width: 44px;
+      height: 44px;
+      background: linear-gradient(135deg, var(--accent), hsl(280, 80%, 60%));
+      border-radius: var(--radius-md);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+      box-shadow: var(--shadow-glow);
+      animation: logoFloat 4s ease-in-out infinite;
+    }
+
+    @keyframes logoFloat {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-3px); }
+    }
+
+    .logo-text h1 {
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      background: linear-gradient(135deg, var(--text-primary), var(--text-accent));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .logo-text p {
+      font-size: 12px;
+      color: var(--text-tertiary);
+      font-weight: 500;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    /* ═══════════════════════════════════════════
+       BUTTONS
+       ═══════════════════════════════════════════ */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 10px 20px;
+      border: none;
+      border-radius: var(--radius-md);
+      font-family: var(--font);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      white-space: nowrap;
+      outline: none;
+    }
+
+    .btn:active { transform: scale(0.97); }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), hsl(280, 70%, 55%));
+      color: #fff;
+      box-shadow: 0 2px 12px var(--accent-glow);
+    }
+    .btn-primary:hover {
+      box-shadow: 0 4px 20px var(--accent-glow);
+      transform: translateY(-1px);
+    }
+
+    .btn-ghost {
+      background: transparent;
+      color: var(--text-secondary);
+      border: 1px solid var(--border-subtle);
+    }
+    .btn-ghost:hover {
+      background: var(--bg-card);
+      color: var(--text-primary);
+      border-color: var(--border-card);
+    }
+
+    .btn-icon {
+      width: 40px;
+      height: 40px;
+      padding: 0;
+      border-radius: var(--radius-sm);
+      font-size: 18px;
+    }
+
+    .btn-sm {
+      padding: 6px 14px;
+      font-size: 12px;
+      border-radius: var(--radius-sm);
+    }
+
+    .btn-danger {
+      background: rgba(239, 68, 68, 0.15);
+      color: var(--danger);
+      border: 1px solid rgba(239, 68, 68, 0.2);
+    }
+    .btn-danger:hover {
+      background: rgba(239, 68, 68, 0.25);
+    }
+
+    /* ═══════════════════════════════════════════
+       AUTH OVERLAY
+       ═══════════════════════════════════════════ */
+    .auth-overlay {
+      position: fixed;
+      inset: 0;
+      background: var(--bg-root);
+      z-index: 1000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    .auth-overlay.hidden { display: none; }
+
+    .auth-card {
+      width: 100%;
+      max-width: 420px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
+      border-radius: var(--radius-xl);
+      padding: 40px 32px;
+      box-shadow: 0 16px 64px rgba(0,0,0,0.3);
+      text-align: center;
+      animation: authFadeIn 0.5s ease;
+    }
+
+    @keyframes authFadeIn {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .auth-card .logo-icon {
+      width: 56px;
+      height: 56px;
+      font-size: 28px;
+      margin: 0 auto 20px;
+    }
+
+    .auth-card h2 {
+      font-size: 24px;
+      font-weight: 800;
+      margin-bottom: 6px;
+      letter-spacing: -0.5px;
+    }
+
+    .auth-card .subtitle {
+      color: var(--text-secondary);
+      font-size: 14px;
+      margin-bottom: 28px;
+    }
+
+    .auth-divider {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 20px 0;
+      color: var(--text-tertiary);
+      font-size: 12px;
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    .auth-divider::before,
+    .auth-divider::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--border-subtle);
+    }
+
+    .auth-form { display: flex; flex-direction: column; gap: 12px; }
+
+    .auth-form .input-field {
+      width: 100%;
+      padding: 12px 16px;
+      background: var(--bg-input);
+      border: 1px solid var(--border-input);
+      border-radius: var(--radius-md);
+      color: var(--text-primary);
+      font-family: var(--font);
+      font-size: 14px;
+      transition: border-color 0.2s;
+      outline: none;
+    }
+
+    .auth-form .input-field:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-glow);
+    }
+
+    .auth-error {
+      color: var(--danger);
+      font-size: 13px;
+      min-height: 20px;
+      margin-top: 4px;
+    }
+
+    .auth-toggle {
+      margin-top: 12px;
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .auth-toggle a {
+      color: var(--text-accent);
+      cursor: pointer;
+      font-weight: 600;
+      text-decoration: none;
+    }
+    .auth-toggle a:hover { text-decoration: underline; }
+
+    /* ═══════════════════════════════════════════
+       PROGRESS METRICS BAR
+       ═══════════════════════════════════════════ */
+    .metrics-bar {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 16px;
+      margin-bottom: 28px;
+    }
+
+    .metric-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      transition: all 0.25s ease;
+    }
+
+    .metric-card:hover {
+      border-color: var(--border-accent);
+      box-shadow: var(--shadow-glow);
+      transform: translateY(-2px);
+    }
+
+    .metric-icon {
+      width: 48px;
+      height: 48px;
+      border-radius: var(--radius-md);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+      flex-shrink: 0;
+    }
+
+    .metric-icon.progress-icon {
+      background: linear-gradient(135deg, rgba(99, 102, 241, 0.15), rgba(139, 92, 246, 0.15));
+    }
+    .metric-icon.cal-icon {
+      background: linear-gradient(135deg, rgba(34, 197, 94, 0.15), rgba(16, 185, 129, 0.15));
+    }
+    .metric-icon.streak-icon {
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.15), rgba(251, 146, 60, 0.15));
+    }
+
+    .metric-info { flex: 1; min-width: 0; }
+
+    .metric-label {
+      font-size: 12px;
+      color: var(--text-tertiary);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      margin-bottom: 4px;
+    }
+
+    .metric-value {
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      line-height: 1.2;
+    }
+
+    .metric-sub {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+
+    /* Progress bar inside metric */
+    .progress-track {
+      width: 100%;
+      height: 6px;
+      background: var(--border-subtle);
+      border-radius: 3px;
+      margin-top: 8px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent), hsl(280, 70%, 55%));
+      border-radius: 3px;
+      transition: width 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    /* ═══════════════════════════════════════════
+       FORM PANEL
+       ═══════════════════════════════════════════ */
+    .form-panel {
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
+      border-radius: var(--radius-xl);
+      padding: 28px;
+      margin-bottom: 28px;
+      transition: all 0.3s ease;
+    }
+
+    .form-panel:focus-within {
+      border-color: var(--border-accent);
+      box-shadow: var(--shadow-glow);
+    }
+
+    .form-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .form-title {
+      font-size: 18px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .form-title .editing-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 10px;
+      background: var(--accent-glow);
+      color: var(--text-accent);
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 200px 1fr 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    @media (max-width: 900px) {
+      .form-grid {
+        grid-template-columns: 1fr 1fr;
+      }
+      .form-grid .day-select-group { grid-column: 1 / -1; }
+    }
+
+    @media (max-width: 600px) {
+      .form-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .form-group label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      margin-bottom: 8px;
+    }
+
+    .form-group select,
+    .form-group input,
+    .form-group textarea {
+      width: 100%;
+      padding: 10px 14px;
+      background: var(--bg-input);
+      border: 1px solid var(--border-input);
+      border-radius: var(--radius-sm);
+      color: var(--text-primary);
+      font-family: var(--font);
+      font-size: 14px;
+      transition: all 0.2s;
+      outline: none;
+    }
+
+    .form-group select:focus,
+    .form-group input:focus,
+    .form-group textarea:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-glow);
+    }
+
+    .form-group textarea {
+      resize: vertical;
+      min-height: 90px;
+      line-height: 1.5;
+    }
+
+    .form-group select {
+      cursor: pointer;
+      -webkit-appearance: none;
+      appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%238b8fa7' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 14px center;
+      padding-right: 36px;
+    }
+
+    .form-actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 20px;
+      flex-wrap: wrap;
+    }
+
+    .calories-row {
+      display: flex;
+      gap: 12px;
+      align-items: start;
+    }
+
+    .calories-row .food-area { flex: 1; }
+    .calories-row .cal-input { width: 130px; }
+
+    @media (max-width: 600px) {
+      .calories-row { flex-direction: column; }
+      .calories-row .cal-input { width: 100%; }
+    }
+
+    /* ═══════════════════════════════════════════
+       90-DAY GRID
+       ═══════════════════════════════════════════ */
+    .grid-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .grid-title {
+      font-size: 18px;
+      font-weight: 700;
+    }
+
+    .grid-filter {
+      display: flex;
+      gap: 6px;
+    }
+
+    .filter-btn {
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 600;
+      background: transparent;
+      color: var(--text-secondary);
+      border: 1px solid var(--border-subtle);
+      cursor: pointer;
+      transition: all 0.2s;
+      font-family: var(--font);
+    }
+
+    .filter-btn:hover { background: var(--bg-card-hover); }
+    .filter-btn.active {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+
+    .day-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      gap: 12px;
+    }
+
+    @media (max-width: 500px) {
+      .day-grid { grid-template-columns: 1fr; }
+    }
+
+    /* ═══════════════════════════════════════════
+       DAY CARD
+       ═══════════════════════════════════════════ */
+    .day-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
+      border-radius: var(--radius-lg);
+      padding: 16px;
+      cursor: pointer;
+      transition: all 0.25s ease;
+      position: relative;
+      overflow: hidden;
+      min-height: 140px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .day-card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 3px;
+      background: transparent;
+      transition: background 0.3s;
+    }
+
+    .day-card:hover {
+      border-color: var(--border-accent);
+      box-shadow: var(--shadow-card-hover);
+      transform: translateY(-3px);
+    }
+
+    .day-card:hover::before {
+      background: linear-gradient(90deg, var(--accent), hsl(280, 70%, 55%));
+    }
+
+    .day-card.filled {
+      background: var(--bg-card-filled);
+      border-color: rgba(99, 102, 241, 0.12);
+    }
+
+    .day-card.filled::before {
+      background: linear-gradient(90deg, var(--accent), hsl(280, 70%, 55%));
+    }
+
+    .day-card.active-edit {
+      border-color: var(--accent);
+      box-shadow: var(--shadow-glow), 0 0 0 2px var(--accent-glow);
+    }
+
+    .day-card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+
+    .day-number {
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--text-tertiary);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .day-card.filled .day-number {
+      color: var(--text-accent);
+    }
+
+    .day-check {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      border: 2px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      transition: all 0.3s;
+    }
+
+    .day-card.filled .day-check {
+      background: var(--success);
+      border-color: var(--success);
+      color: #fff;
+    }
+
+    .day-content {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .day-section {
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    .day-section-label {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      margin-bottom: 2px;
+    }
+
+    .day-section-label.training-label { color: hsl(var(--accent-h), 70%, 65%); }
+    .day-section-label.food-label { color: var(--success); }
+    .day-section-label.weight-label { color: var(--warning); }
+
+    .day-section-text {
+      color: var(--text-secondary);
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      word-break: break-word;
+    }
+
+    .day-calories {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: var(--success-dim);
+      color: var(--success);
+      padding: 2px 8px;
+      border-radius: 12px;
+      font-size: 11px;
+      font-weight: 700;
+      margin-top: 2px;
+    }
+
+    .day-weight {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: rgba(245, 158, 11, 0.15);
+      color: var(--warning);
+      padding: 2px 8px;
+      border-radius: 12px;
+      font-size: 11px;
+      font-weight: 700;
+      margin-top: 2px;
+    }
+
+    /* Empty state */
+    .day-empty {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      gap: 6px;
+      color: var(--text-tertiary);
+    }
+
+    .day-empty-icon {
+      font-size: 24px;
+      opacity: 0.3;
+      transition: opacity 0.2s;
+    }
+
+    .day-card:hover .day-empty-icon { opacity: 0.6; }
+
+    .day-empty-text {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    /* ═══════════════════════════════════════════
+       THEME TOGGLE
+       ═══════════════════════════════════════════ */
+    .theme-toggle {
+      width: 40px;
+      height: 40px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 18px;
+      transition: all 0.2s;
+      color: var(--text-secondary);
+    }
+
+    .theme-toggle:hover {
+      border-color: var(--border-accent);
+      color: var(--text-primary);
+      background: var(--bg-card-hover);
+    }
+
+    /* ═══════════════════════════════════════════
+       USER BADGE
+       ═══════════════════════════════════════════ */
+    .user-badge {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px 6px 8px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
+      border-radius: var(--radius-sm);
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .user-avatar {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent), hsl(280, 70%, 55%));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      color: #fff;
+      font-weight: 700;
+    }
+
+    /* ═══════════════════════════════════════════
+       TOAST NOTIFICATIONS
+       ═══════════════════════════════════════════ */
+    .toast-container {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      z-index: 2000;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .toast {
+      background: var(--glass-bg);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--glass-border);
+      border-radius: var(--radius-md);
+      padding: 12px 20px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+      box-shadow: 0 8px 32px rgba(0,0,0,0.2);
+      animation: toastIn 0.35s ease, toastOut 0.35s ease forwards;
+      animation-delay: 0s, 2.5s;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .toast.success { border-left: 3px solid var(--success); }
+    .toast.error { border-left: 3px solid var(--danger); }
+    .toast.info { border-left: 3px solid var(--accent); }
+
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateX(40px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+
+    @keyframes toastOut {
+      from { opacity: 1; transform: translateX(0); }
+      to { opacity: 0; transform: translateX(40px); }
+    }
+
+    /* ═══════════════════════════════════════════
+       LOADING SPINNER
+       ═══════════════════════════════════════════ */
+    .spinner {
+      width: 18px;
+      height: 18px;
+      border: 2px solid var(--border-subtle);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.6s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .loading-overlay {
+      position: fixed;
+      inset: 0;
+      background: var(--bg-root);
+      z-index: 999;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .loading-overlay.hidden { display: none; }
+
+    .loading-overlay .spinner {
+      width: 36px;
+      height: 36px;
+      border-width: 3px;
+    }
+
+    .loading-text {
+      font-size: 14px;
+      color: var(--text-secondary);
+      font-weight: 500;
+    }
+
+    /* ═══════════════════════════════════════════
+       UTILITIES
+       ═══════════════════════════════════════════ */
+    .hidden { display: none !important; }
+
+    .fade-in {
+      animation: fadeIn 0.4s ease;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Focus visible */
+    :focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    /* ═══════════════════════════════════════════
+       DAY DETAIL MODAL
+       ═══════════════════════════════════════════ */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.6);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      z-index: 1500;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      animation: modalOverlayIn 0.25s ease;
+    }
+
+    .modal-overlay.hidden { display: none; }
+
+    @keyframes modalOverlayIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 520px;
+      max-height: 85vh;
+      overflow-y: auto;
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
+      border-radius: var(--radius-xl);
+      box-shadow: 0 24px 80px rgba(0, 0, 0, 0.4);
+      animation: modalSlideIn 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+      position: relative;
+    }
+
+    @keyframes modalSlideIn {
+      from { opacity: 0; transform: translateY(30px) scale(0.96); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .modal-top-bar {
+      height: 4px;
+      background: linear-gradient(90deg, var(--accent), hsl(280, 70%, 55%));
+      border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 20px 24px 0;
+    }
+
+    .modal-day-title {
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: -0.3px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .modal-day-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 10px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .modal-day-badge.logged {
+      background: var(--success-dim);
+      color: var(--success);
+    }
+
+    .modal-day-badge.empty {
+      background: var(--border-subtle);
+      color: var(--text-tertiary);
+    }
+
+    .modal-close {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+      font-size: 18px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.2s;
+      font-family: var(--font);
+    }
+
+    .modal-close:hover {
+      background: var(--bg-card-hover);
+      color: var(--text-primary);
+      border-color: var(--border-card);
+    }
+
+    .modal-body {
+      padding: 20px 24px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .modal-section {
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+    }
+
+    .modal-section-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .modal-section-label.training { color: hsl(var(--accent-h), 70%, 65%); }
+    .modal-section-label.food { color: var(--success); }
+    .modal-section-label.weight { color: var(--warning); }
+
+    .modal-section-text {
+      font-size: 14px;
+      line-height: 1.7;
+      color: var(--text-secondary);
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .modal-stat-row {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .modal-stat {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .modal-stat.calories {
+      background: var(--success-dim);
+      color: var(--success);
+    }
+
+    .modal-stat.weight {
+      background: rgba(245, 158, 11, 0.15);
+      color: var(--warning);
+    }
+
+    .modal-empty-state {
+      text-align: center;
+      padding: 24px 0;
+      color: var(--text-tertiary);
+    }
+
+    .modal-empty-state .empty-icon {
+      font-size: 40px;
+      opacity: 0.4;
+      margin-bottom: 8px;
+    }
+
+    .modal-empty-state p {
+      font-size: 14px;
+      font-weight: 500;
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 10px;
+      padding: 0 24px 24px;
+    }
+
+    .modal-actions .btn { flex: 1; }
+  </style>
+</head>
+<body>
+
+  <!-- Ambient background glow -->
+  <div class="bg-glow"></div>
+
+  <!-- Loading overlay -->
+  <div id="loadingOverlay" class="loading-overlay">
+    <div class="spinner"></div>
+    <div class="loading-text">Initializing...</div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════
+       AUTH OVERLAY
+       ═══════════════════════════════════════════ -->
+  <div id="authOverlay" class="auth-overlay hidden">
+    <div class="auth-card">
+      <div class="logo-icon">🔥</div>
+      <h2>90-Day Challenge</h2>
+      <p class="subtitle">Sign in to sync your progress across devices</p>
+
+      <!-- Anonymous (Guest) -->
+      <button id="authGuestBtn" class="btn btn-primary" style="width: 100%;" onclick="signInGuest()">
+        ⚡ Continue as Guest
+      </button>
+
+      <div class="auth-divider">or sign in with email</div>
+
+      <!-- Email auth form -->
+      <div class="auth-form">
+        <input id="authEmail" class="input-field" type="email" placeholder="Email address" />
+        <input id="authPassword" class="input-field" type="password" placeholder="Password (min 6 chars)" />
+        <div id="authError" class="auth-error"></div>
+        <button id="authEmailBtn" class="btn btn-primary" style="width:100%;" onclick="signInEmail()">
+          Sign In
+        </button>
+      </div>
+      <div class="auth-toggle">
+        <span id="authToggleText">Don't have an account?</span>
+        <a id="authToggleLink" onclick="toggleAuthMode()">Create one</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════
+       MAIN APP
+       ═══════════════════════════════════════════ -->
+  <div id="mainApp" class="app-container hidden">
+    <!-- Header -->
+    <header class="app-header">
+      <div class="app-logo">
+        <div class="logo-icon">🔥</div>
+        <div class="logo-text">
+          <h1>90-Day Challenge</h1>
+          <p>Track · Train · Transform</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <div id="userBadge" class="user-badge">
+          <div class="user-avatar">?</div>
+          <span id="userLabel">Guest</span>
+        </div>
+        <button id="themeToggle" class="theme-toggle" onclick="toggleTheme()" title="Toggle theme">🌙</button>
+        <button class="btn btn-ghost btn-sm" onclick="signOutUser()">Sign Out</button>
+      </div>
+    </header>
+
+    <!-- Progress Metrics -->
+    <section class="metrics-bar fade-in" id="metricsBar">
+      <div class="metric-card">
+        <div class="metric-icon progress-icon">📊</div>
+        <div class="metric-info">
+          <div class="metric-label">Days Logged</div>
+          <div class="metric-value"><span id="metricDays">0</span> <span style="font-size:14px;color:var(--text-secondary);font-weight:500;">/ 90</span></div>
+          <div class="progress-track"><div id="progressFill" class="progress-fill" style="width: 0%;"></div></div>
+        </div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-icon cal-icon">🔋</div>
+        <div class="metric-info">
+          <div class="metric-label">Avg. Calories</div>
+          <div class="metric-value" id="metricCalories">—</div>
+          <div class="metric-sub" id="metricCalSub">No data yet</div>
+        </div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-icon streak-icon">⚡</div>
+        <div class="metric-info">
+          <div class="metric-label">Current Streak</div>
+          <div class="metric-value" id="metricStreak">0</div>
+          <div class="metric-sub" id="metricStreakSub">consecutive days</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Data Entry Form -->
+    <section class="form-panel fade-in" id="formPanel">
+      <div class="form-header">
+        <div class="form-title">
+          📝 Log Your Day
+          <span id="editingBadge" class="editing-badge hidden">Editing</span>
+        </div>
+        <button id="clearFormBtn" class="btn btn-ghost btn-sm hidden" onclick="clearForm()">✕ Clear</button>
+      </div>
+
+      <div class="form-grid">
+        <div class="form-group day-select-group">
+          <label for="daySelect">Select Day</label>
+          <select id="daySelect"></select>
+        </div>
+
+        <div class="form-group">
+          <label for="trainingInput">🏋️ Training</label>
+          <textarea id="trainingInput" placeholder="e.g., Squats 4×12, Bench press 3×10, 20 min cardio..."></textarea>
+        </div>
+
+        <div class="form-group">
+          <label>🥗 Food & Nutrition</label>
+          <div class="calories-row">
+            <div class="food-area">
+              <textarea id="foodInput" placeholder="e.g., Oatmeal, chicken & rice, protein shake..."></textarea>
+            </div>
+            <div class="cal-input">
+              <label for="caloriesInput" style="margin-bottom:8px;">Calories</label>
+              <input id="caloriesInput" type="number" placeholder="kcal" min="0" step="50" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="form-actions">
+        <button id="saveBtn" class="btn btn-primary" onclick="saveDay()">
+          💾 Save Day
+        </button>
+        <button id="deleteBtn" class="btn btn-danger btn-sm hidden" onclick="deleteDay()">
+          🗑️ Delete Day
+        </button>
+      </div>
+    </section>
+
+    <!-- Grid Header + Filter -->
+    <div class="grid-header">
+      <h2 class="grid-title">📅 Your 90 Days</h2>
+      <div class="grid-filter">
+        <button class="filter-btn active" data-filter="all" onclick="setFilter('all', this)">All</button>
+        <button class="filter-btn" data-filter="filled" onclick="setFilter('filled', this)">Logged</button>
+        <button class="filter-btn" data-filter="empty" onclick="setFilter('empty', this)">Empty</button>
+      </div>
+    </div>
+
+    <!-- 90-Day Grid -->
+    <div class="day-grid" id="dayGrid"></div>
+  </div>
+
+  <!-- Toast Container -->
+  <div class="toast-container" id="toastContainer"></div>
+
+  <!-- ═══════════════════════════════════════════
+       APPLICATION JAVASCRIPT
+       ═══════════════════════════════════════════ -->
+  <script>
+    // ═══════════════════════════════════════════
+    // 🔥 FIREBASE CONFIGURATION
+    // ═══════════════════════════════════════════
+    // ╔═══════════════════════════════════════════════════════════════╗
+    // ║  PASTE YOUR FIREBASE CONFIG BELOW                           ║
+    // ║  1. Go to https://console.firebase.google.com               ║
+    // ║  2. Create a new project (or use existing)                  ║
+    // ║  3. Add a Web App (click </> icon)                          ║
+    // ║  4. Copy the firebaseConfig object here                     ║
+    // ║  5. Enable Authentication → Anonymous + Email/Password      ║
+    // ║  6. Create Firestore Database (start in test mode)          ║
+    // ╚═══════════════════════════════════════════════════════════════╝
+    const firebaseConfig = {
+      apiKey: "AIzaSyC-0N0FXLcbQthIYdPj0h8U4NgJdt7MQdQ",
+      authDomain: "challenge-traker.firebaseapp.com",
+      projectId: "challenge-traker",
+      storageBucket: "challenge-traker.firebasestorage.app",
+      messagingSenderId: "1032313031903",
+      appId: "1:1032313031903:web:be364a73ba7b60fd846d6a",
+      measurementId: "G-C6QC9QV3QP"
+    };
+
+    // ═══════════════════════════════════════════
+    // INIT FIREBASE
+    // ═══════════════════════════════════════════
+    firebase.initializeApp(firebaseConfig);
+    const auth = firebase.auth();
+    const db = firebase.firestore();
+
+    // Enable offline persistence for instant loads
+    db.enablePersistence({ synchronizeTabs: true }).catch(err => {
+      if (err.code === 'failed-precondition') {
+        console.warn('Persistence failed: multiple tabs open.');
+      } else if (err.code === 'unimplemented') {
+        console.warn('Persistence not available in this browser.');
+      }
+    });
+
+    // ═══════════════════════════════════════════
+    // APP STATE
+    // ═══════════════════════════════════════════
+    let currentUser = null;
+    let daysData = {};           // { 1: { training, food, calories }, ... }
+    let currentFilter = 'all';
+    let authMode = 'signin';     // 'signin' or 'signup'
+    let unsubscribeSnapshot = null;
+
+    // ═══════════════════════════════════════════
+    // DOM REFS
+    // ═══════════════════════════════════════════
+    const $ = id => document.getElementById(id);
+
+    const dom = {
+      loadingOverlay: $('loadingOverlay'),
+      authOverlay:    $('authOverlay'),
+      mainApp:        $('mainApp'),
+      authEmail:      $('authEmail'),
+      authPassword:   $('authPassword'),
+      authError:      $('authError'),
+      authEmailBtn:   $('authEmailBtn'),
+      authGuestBtn:   $('authGuestBtn'),
+      authToggleText: $('authToggleText'),
+      authToggleLink: $('authToggleLink'),
+      daySelect:      $('daySelect'),
+      trainingInput:  $('trainingInput'),
+      foodInput:      $('foodInput'),
+      caloriesInput:  $('caloriesInput'),
+      saveBtn:        $('saveBtn'),
+      deleteBtn:      $('deleteBtn'),
+      clearFormBtn:   $('clearFormBtn'),
+      editingBadge:   $('editingBadge'),
+      dayGrid:        $('dayGrid'),
+      metricDays:     $('metricDays'),
+      progressFill:   $('progressFill'),
+      metricCalories: $('metricCalories'),
+      metricCalSub:   $('metricCalSub'),
+      metricStreak:   $('metricStreak'),
+      metricStreakSub: $('metricStreakSub'),
+      toastContainer: $('toastContainer'),
+      userBadge:      $('userBadge'),
+      userLabel:      $('userLabel'),
+      themeToggle:    $('themeToggle'),
+    };
+
+    // ═══════════════════════════════════════════
+    // THEME
+    // ═══════════════════════════════════════════
+    function initTheme() {
+      const saved = localStorage.getItem('challenge-theme') || 'dark';
+      document.documentElement.setAttribute('data-theme', saved);
+      updateThemeIcon(saved);
+    }
+
+    function toggleTheme() {
+      const current = document.documentElement.getAttribute('data-theme');
+      const next = current === 'dark' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', next);
+      localStorage.setItem('challenge-theme', next);
+      updateThemeIcon(next);
+    }
+
+    function updateThemeIcon(theme) {
+      dom.themeToggle.textContent = theme === 'dark' ? '☀️' : '🌙';
+    }
+
+    // ═══════════════════════════════════════════
+    // AUTH
+    // ═══════════════════════════════════════════
+    function toggleAuthMode() {
+      if (authMode === 'signin') {
+        authMode = 'signup';
+        dom.authEmailBtn.textContent = 'Create Account';
+        dom.authToggleText.textContent = 'Already have an account?';
+        dom.authToggleLink.textContent = 'Sign in';
+      } else {
+        authMode = 'signin';
+        dom.authEmailBtn.textContent = 'Sign In';
+        dom.authToggleText.textContent = "Don't have an account?";
+        dom.authToggleLink.textContent = 'Create one';
+      }
+      dom.authError.textContent = '';
+    }
+
+    async function signInGuest() {
+      dom.authGuestBtn.disabled = true;
+      dom.authGuestBtn.innerHTML = '<span class="spinner"></span> Signing in...';
+      try {
+        await auth.signInAnonymously();
+      } catch (err) {
+        dom.authError.textContent = err.message;
+        dom.authGuestBtn.disabled = false;
+        dom.authGuestBtn.innerHTML = '⚡ Continue as Guest';
+      }
+    }
+
+    async function signInEmail() {
+      const email = dom.authEmail.value.trim();
+      const password = dom.authPassword.value;
+
+      if (!email || !password) {
+        dom.authError.textContent = 'Please enter both email and password.';
+        return;
+      }
+
+      dom.authEmailBtn.disabled = true;
+      dom.authEmailBtn.innerHTML = '<span class="spinner"></span>';
+      dom.authError.textContent = '';
+
+      try {
+        if (authMode === 'signup') {
+          // If currently anonymous, link the account
+          if (currentUser && currentUser.isAnonymous) {
+            const credential = firebase.auth.EmailAuthProvider.credential(email, password);
+            await currentUser.linkWithCredential(credential);
+          } else {
+            await auth.createUserWithEmailAndPassword(email, password);
+          }
+        } else {
+          await auth.signInWithEmailAndPassword(email, password);
+        }
+      } catch (err) {
+        let msg = err.message;
+        if (err.code === 'auth/user-not-found') msg = 'No account found. Try creating one.';
+        if (err.code === 'auth/wrong-password') msg = 'Incorrect password.';
+        if (err.code === 'auth/email-already-in-use') msg = 'Email already in use. Try signing in.';
+        if (err.code === 'auth/weak-password') msg = 'Password must be at least 6 characters.';
+        dom.authError.textContent = msg;
+      }
+
+      dom.authEmailBtn.disabled = false;
+      dom.authEmailBtn.textContent = authMode === 'signup' ? 'Create Account' : 'Sign In';
+    }
+
+    async function signOutUser() {
+      if (unsubscribeSnapshot) { unsubscribeSnapshot(); unsubscribeSnapshot = null; }
+      await auth.signOut();
+    }
+
+    // Auth state listener
+    auth.onAuthStateChanged(user => {
+      currentUser = user;
+
+      if (user) {
+        // Authenticated
+        dom.authOverlay.classList.add('hidden');
+        dom.mainApp.classList.remove('hidden');
+        dom.loadingOverlay.classList.add('hidden');
+
+        // Update user badge
+        if (user.isAnonymous) {
+          dom.userLabel.textContent = 'Guest';
+          document.querySelector('.user-avatar').textContent = '👤';
+        } else {
+          const name = user.email ? user.email.split('@')[0] : 'User';
+          dom.userLabel.textContent = name;
+          document.querySelector('.user-avatar').textContent = name.charAt(0).toUpperCase();
+        }
+
+        // Listen to Firestore
+        subscribeToData(user.uid);
+      } else {
+        // Not authenticated
+        dom.mainApp.classList.add('hidden');
+        dom.authOverlay.classList.remove('hidden');
+        dom.loadingOverlay.classList.add('hidden');
+        daysData = {};
+        renderGrid();
+      }
+    });
+
+    // ═══════════════════════════════════════════
+    // FIRESTORE – REALTIME SYNC
+    // ═══════════════════════════════════════════
+    function subscribeToData(uid) {
+      if (unsubscribeSnapshot) unsubscribeSnapshot();
+
+      const daysRef = db.collection('users').doc(uid).collection('days');
+
+      unsubscribeSnapshot = daysRef.onSnapshot(snapshot => {
+        daysData = {};
+        snapshot.forEach(doc => {
+          const dayNum = parseInt(doc.id, 10);
+          daysData[dayNum] = doc.data();
+        });
+        renderGrid();
+        updateMetrics();
+      }, err => {
+        console.error('Firestore listen error:', err);
+        showToast('Sync error. Check your connection.', 'error');
+      });
+    }
+
+    async function saveDay() {
+      if (!currentUser) return;
+
+      const day = parseInt(dom.daySelect.value, 10);
+      const training = dom.trainingInput.value.trim();
+      const food = dom.foodInput.value.trim();
+      const calories = dom.caloriesInput.value ? parseInt(dom.caloriesInput.value, 10) : null;
+
+      if (!training && !food && !calories) {
+        showToast('Please enter some data before saving.', 'error');
+        return;
+      }
+
+      dom.saveBtn.disabled = true;
+      dom.saveBtn.innerHTML = '<span class="spinner"></span> Saving...';
+
+      try {
+        await db.collection('users').doc(currentUser.uid)
+          .collection('days').doc(String(day))
+          .set({
+            training: training || '',
+            food: food || '',
+            calories: calories || 0,
+            updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+          }, { merge: true });
+
+        showToast(`Day ${day} saved successfully!`, 'success');
+        clearForm();
+      } catch (err) {
+        console.error('Save error:', err);
+        showToast('Failed to save. Please try again.', 'error');
+      }
+
+      dom.saveBtn.disabled = false;
+      dom.saveBtn.innerHTML = '💾 Save Day';
+    }
+
+    async function deleteDay() {
+      if (!currentUser) return;
+
+      const day = parseInt(dom.daySelect.value, 10);
+
+      if (!confirm(`Delete all data for Day ${day}?`)) return;
+
+      dom.deleteBtn.disabled = true;
+
+      try {
+        await db.collection('users').doc(currentUser.uid)
+          .collection('days').doc(String(day))
+          .delete();
+
+        showToast(`Day ${day} deleted.`, 'info');
+        clearForm();
+      } catch (err) {
+        console.error('Delete error:', err);
+        showToast('Failed to delete.', 'error');
+      }
+
+      dom.deleteBtn.disabled = false;
+    }
+
+    // ═══════════════════════════════════════════
+    // RENDER GRID
+    // ═══════════════════════════════════════════
+    function renderGrid() {
+      dom.dayGrid.innerHTML = '';
+
+      for (let d = 1; d <= 90; d++) {
+        const data = daysData[d];
+        const isFilled = data && (data.training || data.food || data.calories);
+
+        // Filtering
+        if (currentFilter === 'filled' && !isFilled) continue;
+        if (currentFilter === 'empty' && isFilled) continue;
+
+        const card = document.createElement('div');
+        card.className = `day-card${isFilled ? ' filled' : ''}`;
+        card.dataset.day = d;
+        card.setAttribute('role', 'button');
+        card.setAttribute('tabindex', '0');
+        card.setAttribute('aria-label', `Day ${d}${isFilled ? ' — logged' : ' — empty'}`);
+
+        const selectedDay = parseInt(dom.daySelect.value, 10);
+        if (d === selectedDay) card.classList.add('active-edit');
+
+        card.innerHTML = `
+          <div class="day-card-header">
+            <span class="day-number">DAY ${d}</span>
+            <span class="day-check">${isFilled ? '✓' : ''}</span>
+          </div>
+          <div class="day-content">
+            ${isFilled ? renderFilledContent(data) : renderEmptyContent()}
+          </div>
+        `;
+
+        card.addEventListener('click', () => loadDayIntoForm(d));
+        card.addEventListener('keydown', e => {
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); loadDayIntoForm(d); }
+        });
+
+        dom.dayGrid.appendChild(card);
+      }
+    }
+
+    function renderFilledContent(data) {
+      let html = '';
+
+      if (data.training) {
+        html += `
+          <div class="day-section">
+            <div class="day-section-label training-label">Training</div>
+            <div class="day-section-text">${escapeHtml(data.training)}</div>
+          </div>
+        `;
+      }
+
+      if (data.food || data.calories) {
+        html += `<div class="day-section">`;
+        html += `<div class="day-section-label food-label">Nutrition</div>`;
+        if (data.food) {
+          html += `<div class="day-section-text">${escapeHtml(data.food)}</div>`;
+        }
+        if (data.calories) {
+          html += `<div class="day-calories">🔥 ${Number(data.calories).toLocaleString()} kcal</div>`;
+        }
+        html += `</div>`;
+      }
+
+      return html;
+    }
+
+    function renderEmptyContent() {
+      return `
+        <div class="day-empty">
+          <span class="day-empty-icon">+</span>
+          <span class="day-empty-text">Tap to log</span>
+        </div>
+      `;
+    }
+
+    // ═══════════════════════════════════════════
+    // FORM INTERACTION
+    // ═══════════════════════════════════════════
+    function loadDayIntoForm(day) {
+      dom.daySelect.value = day;
+      const data = daysData[day];
+
+      if (data) {
+        dom.trainingInput.value = data.training || '';
+        dom.foodInput.value = data.food || '';
+        dom.caloriesInput.value = data.calories || '';
+        dom.editingBadge.classList.remove('hidden');
+        dom.deleteBtn.classList.remove('hidden');
+        dom.clearFormBtn.classList.remove('hidden');
+        dom.saveBtn.innerHTML = '💾 Update Day';
+      } else {
+        dom.trainingInput.value = '';
+        dom.foodInput.value = '';
+        dom.caloriesInput.value = '';
+        dom.editingBadge.classList.add('hidden');
+        dom.deleteBtn.classList.add('hidden');
+        dom.clearFormBtn.classList.add('hidden');
+        dom.saveBtn.innerHTML = '💾 Save Day';
+      }
+
+      // Highlight active card
+      document.querySelectorAll('.day-card').forEach(c => c.classList.remove('active-edit'));
+      const activeCard = document.querySelector(`.day-card[data-day="${day}"]`);
+      if (activeCard) activeCard.classList.add('active-edit');
+
+      // Scroll form into view on mobile
+      document.getElementById('formPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function clearForm() {
+      dom.trainingInput.value = '';
+      dom.foodInput.value = '';
+      dom.caloriesInput.value = '';
+      dom.editingBadge.classList.add('hidden');
+      dom.deleteBtn.classList.add('hidden');
+      dom.clearFormBtn.classList.add('hidden');
+      dom.saveBtn.innerHTML = '💾 Save Day';
+      document.querySelectorAll('.day-card').forEach(c => c.classList.remove('active-edit'));
+    }
+
+    // Detect day change in dropdown
+    dom.daySelect.addEventListener('change', () => {
+      const day = parseInt(dom.daySelect.value, 10);
+      loadDayIntoForm(day);
+    });
+
+    // ═══════════════════════════════════════════
+    // FILTER
+    // ═══════════════════════════════════════════
+    function setFilter(filter, btn) {
+      currentFilter = filter;
+      document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      renderGrid();
+    }
+
+    // ═══════════════════════════════════════════
+    // METRICS
+    // ═══════════════════════════════════════════
+    function updateMetrics() {
+      const filledDays = Object.keys(daysData).filter(d => {
+        const data = daysData[d];
+        return data && (data.training || data.food || data.calories);
+      });
+
+      const count = filledDays.length;
+      const pct = Math.round((count / 90) * 100);
+
+      // Days logged
+      dom.metricDays.textContent = count;
+      dom.progressFill.style.width = pct + '%';
+
+      // Average calories
+      const calsArr = filledDays
+        .map(d => daysData[d].calories)
+        .filter(c => c && c > 0);
+
+      if (calsArr.length > 0) {
+        const avg = Math.round(calsArr.reduce((a, b) => a + b, 0) / calsArr.length);
+        dom.metricCalories.textContent = avg.toLocaleString() + ' kcal';
+        dom.metricCalSub.textContent = `across ${calsArr.length} logged days`;
+      } else {
+        dom.metricCalories.textContent = '—';
+        dom.metricCalSub.textContent = 'No data yet';
+      }
+
+      // Current streak (consecutive filled days starting from the highest filled day going backwards)
+      const filledSet = new Set(filledDays.map(Number));
+      let streak = 0;
+
+      // Find the latest filled day
+      let latest = 0;
+      for (const d of filledSet) { if (d > latest) latest = d; }
+
+      // Count consecutive filled days going backwards from latest
+      for (let d = latest; d >= 1; d--) {
+        if (filledSet.has(d)) { streak++; }
+        else { break; }
+      }
+
+      dom.metricStreak.textContent = streak;
+      dom.metricStreakSub.textContent = streak === 1 ? 'consecutive day' : 'consecutive days';
+    }
+
+    // ═══════════════════════════════════════════
+    // TOAST NOTIFICATIONS
+    // ═══════════════════════════════════════════
+    function showToast(message, type = 'info') {
+      const toast = document.createElement('div');
+      toast.className = `toast ${type}`;
+
+      const icons = { success: '✅', error: '❌', info: 'ℹ️' };
+      toast.innerHTML = `<span>${icons[type] || ''}</span> ${escapeHtml(message)}`;
+
+      dom.toastContainer.appendChild(toast);
+
+      setTimeout(() => {
+        if (toast.parentNode) toast.remove();
+      }, 3000);
+    }
+
+    // ═══════════════════════════════════════════
+    // POPULATE DAY DROPDOWN
+    // ═══════════════════════════════════════════
+    function populateDayDropdown() {
+      dom.daySelect.innerHTML = '';
+      for (let d = 1; d <= 90; d++) {
+        const opt = document.createElement('option');
+        opt.value = d;
+        opt.textContent = `Day ${d}`;
+        dom.daySelect.appendChild(opt);
+      }
+    }
+
+    // ═══════════════════════════════════════════
+    // UTILITY
+    // ═══════════════════════════════════════════
+    function escapeHtml(str) {
+      const div = document.createElement('div');
+      div.textContent = str;
+      return div.innerHTML;
+    }
+
+    // ═══════════════════════════════════════════
+    // INIT
+    // ═══════════════════════════════════════════
+    function init() {
+      initTheme();
+      populateDayDropdown();
+    }
+
+    init();
+  </script>
+</body>
+</html>
